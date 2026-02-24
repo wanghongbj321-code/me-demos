@@ -49,18 +49,34 @@ pip install -r requirements.txt
 
 ## 演示示例 (Demos)
 
-### 1. 梁的挠度分析 (Beam Deflection)
-计算并绘制简支梁在点载荷作用下的剪力图、弯矩图和挠度曲线。
-
-```bash
-python3 mechanics_of_materials/beam_deflection.py
-```
-- **输出**: `mechanics_of_materials/beam_analysis.png`
-
-### 2. PID 控制器仿真 (PID Control)
+### 1. 自动控制原理 - PID 控制器仿真
 模拟质量-弹簧-阻尼系统在 PID 控制下的阶跃响应。
+- **运行脚本**:
+  ```bash
+  python3 "控制系统/PID仿真案例/PID仿真.py"
+  ```
+- **网页演示**: 双击打开 `控制系统/PID仿真案例/PID演示.html`
 
-```bash
-python3 control_systems/pid_simulation.py
-```
-- **输出**: `control_systems/pid_response.png`
+### 2. 机械原理 - 四杆机构仿真
+模拟曲柄摇杆机构的运动轨迹，展示各杆件的动态位置。
+- **运行脚本**:
+  ```bash
+  python3 "机械原理/四杆机构仿真/四杆机构.py"
+  ```
+- **网页演示**: 双击打开 `机械原理/四杆机构仿真/四杆演示.html`
+
+### 3. 理论力学 - 抛体运动可视化
+模拟不同角度和初速度下的抛体运动轨迹。
+- **运行脚本**:
+  ```bash
+  python3 "理论力学/抛体运动可视化/抛体运动.py"
+  ```
+- **网页演示**: 双击打开 `理论力学/抛体运动可视化/抛体演示.html`
+
+### 4. 高等数学 - 导数与切线动态演示
+直观展示函数曲线及其切线的动态变化，帮助理解导数的几何意义。
+- **运行脚本**:
+  ```bash
+  python3 "高等数学/导数与切线动态演示/导数演示.py"
+  ```
+- **网页演示**: 双击打开 `高等数学/导数与切线动态演示/导数演示.html`
