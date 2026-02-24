@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PID 控制仿真 - 交互式教学</title>
+    <!-- 使用 Chart.js 库进行绘图，通过 CDN 引入，零配置 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 { text-align: center; color: #333; }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin: 20px 0;
+            padding: 20px;
+            background-color: #f0f8ff;
+            border-radius: 8px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        label { margin-bottom: 5px; font-weight: bold; }
+        input[type="range"] { width: 100%; }
+        .value-display { font-family: monospace; color: #0066cc; font-weight: bold; }
+        
+        .explanation {
+            margin-top: 30px;
+            padding: 15px;
+            background-color: #fff3cd;
+            border-left: 5px solid #ffc107;
+            border-radius: 4px;
+        }
+        .canvas-container {
+            position: relative;
+            height: 400px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>PID 控制器交互仿真</h1>
+    <p style="text-align: center; color: #666;">拖动滑块，观察 Kp, Ki, Kd 对系统响应的影响</p>
+
+    <!-- 1. 参数控制区 -->
+    <div class="controls">
+        <div class="control-group">
+            <label for="kp">比例系数 (Kp) - 响应速度</label>
+            <input type="range" id="kp" min="0" max="100" step="0.1" value="20">
+            <span id="kp-val" class="value-display">20.0</span>
+        </div>
+        <div class="control-group">
+            <label for="ki">积分系数 (Ki) - 消除误差</label>
+            <input type="range" id="ki" min="0" max="50" step="0.1" value="5">
+            <span id="ki-val" class="value-display">5.0</span>
+        </div>
+        <div class="control-group">
+            <label for="kd">微分系数 (Kd) - 抑制震荡</label>
+            <input type="range" id="kd" min="0" max="50" step="0.1" value="10">
+            <span id="kd-val" class="value-display">10.0</span>
+        </div>
+    </div>
+
+    <!-- 2. 图表展示区 -->
+    <div class="canvas-container">
+        <canvas id="pidChart"></canvas>
+    </div>
+
+    <!-- 3. 教学说明区 -->
+    <div class="explanation">
+        <h3>💡 AI Coding 思考题</h3>
+        <p>1. 尝试把 <strong>Ki</strong> 和 <strong>Kd</strong> 都设为 0，只增加 <strong>Kp</strong>。你会发现系统永远无法完全达到目标（存在稳态误差），或者开始剧烈震荡。</p>
+        <p>2. 慢慢增加 <strong>Ki</strong>，观察“稳态误差”是如何被消除的。</p>
+        <p>3. 如果系统震荡太厉害，增加 <strong>Kd</strong> 看看是不是变平稳了？（相当于增加了阻尼）</p>
+        <p><em>这个网页的逻辑完全对应 Python 代码中的 <code>运行仿真</code> 函数。</em></p>
+    </div>
+</div>
+
+<script>
+    // ---------------------------------------------------------
+    // 这部分 JavaScript 逻辑完全复刻了 Python 版本的 PID 算法
+    // 方便在浏览器中实时运行
+    // ---------------------------------------------------------
+
+    // 1. 初始化图表
+    const ctx = document.getElementById('pidChart').getContext('2d');
+    const chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [], // 时间轴
+            datasets: [
+                {
+                    label: '目标值 (Setpoint)',
+                    data: [],
+                    borderColor: 'red',
+                    borderDash: [5, 5],
+                    borderWidth: 2,
+                    pointRadius: 0
+                },
+                {
+                    label: '实际位置 (Response)',
+                    data: [],
+                    borderColor: 'blue',
+                    borderWidth: 2,
+                    pointRadius: 0
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false, // 禁用动画以提高性能
+            interaction: {
+                mode: 'index',
+                intersect: false,
+            },
+            scales: {
+                x: { title: { display: true, text: '时间 (秒)' } },
+                y: { title: { display: true, text: '位置 (米)' }, min: -0.5, max: 2.0 }
+            }
+        }
+    });
+
+        // -----------------------------
+        // 2. PID 仿真核心逻辑 (与 Python 代码完全一致！)
+        // -----------------------------
+        function runSimulation(Kp, Ki, Kd) {
+            // 仿真参数
+            const dt = 0.05;
+            const totalTime = 10.0;
+            
+            // 物理系统参数 (质量-弹簧-阻尼)
+            const m = 1.0;
+            const b = 0.5;
+            const k = 2.0;
+
+            // 状态变量 (初始值)
+            let position = 0.0;
+            let velocity = 0.0;
+            
+            // PID 内部变量
+            let integral = 0.0;  // 积分项累加
+            let prevError = 0.0; // 上一次误差
+
+            // 用来存数据的数组
+            const timeData = [];
+            const setpointData = [];
+            const positionData = [];
+
+            // === 模拟循环开始 ===
+            for (let t = 0; t <= totalTime; t += dt) {
+                // 目标信号：1秒后阶跃到 1.0
+                const setpoint = t > 1.0 ? 1.0 : 0.0;
+
+                // --- 第一步：PID 计算 ---
+                const error = setpoint - position;
+                
+                // 积分 (累加误差)
+                integral += error * dt;
+                
+                // 微分 (误差变化率)
+                const derivative = (error - prevError) / dt;
+                
+                // 计算推力 (P + I + D)
+                let force = Kp * error + Ki * integral + Kd * derivative;
+                
+                // 限制推力 (最大 50)
+                if (force > 50) force = 50;
+                if (force < -50) force = -50;
+                
+                prevError = error; // 记住这次误差
+                
+                // --- 第二步：物理更新 (F = ma) ---
+                const acceleration = (force - b * velocity - k * position) / m;
+                velocity += acceleration * dt;
+                position += velocity * dt;
+
+                // 记录数据
+                timeData.push(t.toFixed(2));
+                setpointData.push(setpoint);
+                positionData.push(position);
+            }
+            // === 模拟循环结束 ===
+
+            return { timeData, setpointData, positionData };
+        }
+
+    // 3. 更新图表函数
+    function updateChart() {
+        const Kp = parseFloat(document.getElementById('kp').value);
+        const Ki = parseFloat(document.getElementById('ki').value);
+        const Kd = parseFloat(document.getElementById('kd').value);
+
+        // 更新显示数值
+        document.getElementById('kp-val').textContent = Kp.toFixed(1);
+        document.getElementById('ki-val').textContent = Ki.toFixed(1);
+        document.getElementById('kd-val').textContent = Kd.toFixed(1);
+
+        // 运行仿真
+        const result = runSimulation(Kp, Ki, Kd);
+
+        // 更新图表数据
+        chart.data.labels = result.timeData;
+        chart.data.datasets[0].data = result.setpointData;
+        chart.data.datasets[1].data = result.positionData;
+        chart.update();
+    }
+
+    // 4. 绑定事件监听
+    document.getElementById('kp').addEventListener('input', updateChart);
+    document.getElementById('ki').addEventListener('input', updateChart);
+    document.getElementById('kd').addEventListener('input', updateChart);
+
+    // 初始运行一次
+    updateChart();
+
+</script>
+
+</body>
+</html>

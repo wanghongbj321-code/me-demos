@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>抛体运动可视化 - 理论力学演示</title>
+    <!-- 使用 Chart.js 进行绘图 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f0f2f5;
+        }
+        .container {
+            background-color: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h1 { text-align: center; color: #2c3e50; margin-bottom: 30px; }
+        
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 30px;
+            background-color: #e8f4fd;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        label { margin-bottom: 10px; font-weight: bold; color: #34495e; }
+        
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+        
+        .value-display {
+            font-family: monospace;
+            color: #0066cc;
+            font-weight: bold;
+            font-size: 1.2em;
+            text-align: right;
+            margin-top: 5px;
+        }
+        
+        .canvas-container {
+            position: relative;
+            height: 400px;
+            width: 100%;
+            margin-top: 20px;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #fff8e1;
+            border-radius: 8px;
+            border: 1px solid #ffe082;
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-label { font-size: 0.9em; color: #666; }
+        .stat-value { font-size: 1.4em; font-weight: bold; color: #d35400; }
+
+        .explanation {
+            margin-top: 30px;
+            padding: 15px;
+            border-left: 4px solid #3498db;
+            background-color: #f8f9fa;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏹 抛体运动可视化</h1>
+    
+    <div class="controls">
+        <div class="control-group">
+            <label>初速度 (v₀) - m/s</label>
+            <input type="range" id="v0" min="5" max="50" step="1" value="20">
+            <div class="value-display"><span id="v0-val">20</span> m/s</div>
+        </div>
+        
+        <div class="control-group">
+            <label>发射角度 (θ) - 度</label>
+            <input type="range" id="angle" min="5" max="85" step="1" value="45">
+            <div class="value-display"><span id="angle-val">45</span>°</div>
+        </div>
+    </div>
+
+    <div class="stats">
+        <div class="stat-item">
+            <div class="stat-label">最大高度 (H)</div>
+            <div class="stat-value" id="max-height">0.00 m</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">最大射程 (R)</div>
+            <div class="stat-value" id="max-range">0.00 m</div>
+        </div>
+        <div class="stat-item">
+            <div class="stat-label">飞行时间 (T)</div>
+            <div class="stat-value" id="flight-time">0.00 s</div>
+        </div>
+    </div>
+
+    <div class="canvas-container">
+        <canvas id="trajectoryChart"></canvas>
+    </div>
+
+    <div class="explanation">
+        <h3>💡 观察思考</h3>
+        <p>1. 保持初速度不变，试着改变角度。你会发现 <strong>45°</strong> 时射程最远。</p>
+        <p>2. 观察 <strong>30°</strong> 和 <strong>60°</strong> 的射程，你会发现它们是一样的！（互余角度射程相等）</p>
+        <p>3. 随着角度增大，飞行时间（滞空时间）一直在增加。</p>
+    </div>
+</div>
+
+<script>
+    const g = 9.8; // 重力加速度
+    let chart;
+
+    // 获取DOM元素
+    const v0Slider = document.getElementById('v0');
+    const angleSlider = document.getElementById('angle');
+    const v0Val = document.getElementById('v0-val');
+    const angleVal = document.getElementById('angle-val');
+    
+    // 监听输入
+    v0Slider.oninput = update;
+    angleSlider.oninput = update;
+
+    function calculateTrajectory(v0, angleDeg) {
+        const angleRad = angleDeg * Math.PI / 180;
+        const vx = v0 * Math.cos(angleRad);
+        const vy = v0 * Math.sin(angleRad);
+        
+        const totalTime = 2 * vy / g;
+        const maxHeight = (vy * vy) / (2 * g);
+        const maxRange = vx * totalTime;
+        
+        // 生成绘图点
+        const points = [];
+        const steps = 50;
+        for (let i = 0; i <= steps; i++) {
+            const t = (totalTime / steps) * i;
+            const x = vx * t;
+            const y = vy * t - 0.5 * g * t * t;
+            points.push({x: x, y: Math.max(0, y)}); // 避免显示负数高度
+        }
+        
+        return { points, maxRange, maxHeight, totalTime };
+    }
+
+    function update() {
+        const v0 = parseFloat(v0Slider.value);
+        const angle = parseFloat(angleSlider.value);
+        
+        // 更新显示数值
+        v0Val.textContent = v0;
+        angleVal.textContent = angle;
+        
+        // 计算
+        const result = calculateTrajectory(v0, angle);
+        
+        // 更新统计数据
+        document.getElementById('max-height').textContent = result.maxHeight.toFixed(2) + ' m';
+        document.getElementById('max-range').textContent = result.maxRange.toFixed(2) + ' m';
+        document.getElementById('flight-time').textContent = result.totalTime.toFixed(2) + ' s';
+        
+        // 更新图表
+        if (chart) {
+            chart.data.datasets[0].data = result.points;
+            // 动态调整坐标轴范围，保持视觉比例
+            chart.options.scales.x.max = Math.max(100, result.maxRange * 1.2); 
+            chart.options.scales.y.max = Math.max(50, result.maxHeight * 1.5);
+            chart.update();
+        } else {
+            initChart(result.points);
+        }
+    }
+
+    function initChart(dataPoints) {
+        const ctx = document.getElementById('trajectoryChart').getContext('2d');
+        chart = new Chart(ctx, {
+            type: 'scatter',
+            data: {
+                datasets: [{
+                    label: '运动轨迹',
+                    data: dataPoints,
+                    borderColor: '#3498db',
+                    backgroundColor: 'rgba(52, 152, 219, 0.2)',
+                    showLine: true,
+                    pointRadius: 0, // 隐藏具体点，只显示线
+                    borderWidth: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        type: 'linear',
+                        position: 'bottom',
+                        title: { display: true, text: '水平距离 (m)' },
+                        min: 0,
+                        max: 100
+                    },
+                    y: {
+                        title: { display: true, text: '高度 (m)' },
+                        min: 0,
+                        max: 50
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `(${context.parsed.x.toFixed(1)}, ${context.parsed.y.toFixed(1)})`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // 初始化
+    update();
+</script>
+
+</body>
+</html>

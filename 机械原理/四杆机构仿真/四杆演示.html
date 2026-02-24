@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>四杆机构仿真 - 机械原理演示</title>
+    <style>
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f6f8;
+        }
+        .container {
+            background-color: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h1 { text-align: center; color: #2c3e50; }
+        
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin: 20px 0;
+            padding: 20px;
+            background-color: #eceff1;
+            border-radius: 8px;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        label { font-weight: bold; margin-bottom: 5px; }
+        
+        input[type="range"] { width: 100%; }
+        
+        .value-display { 
+            text-align: right; 
+            font-family: monospace; 
+            color: #0066cc; 
+            font-weight: bold; 
+        }
+        
+        #canvas-container {
+            width: 100%;
+            height: 500px;
+            border: 1px solid #ddd;
+            background-color: white;
+            position: relative;
+        }
+        
+        canvas {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .status-panel {
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #e8f5e9;
+            border: 1px solid #c8e6c9;
+            border-radius: 4px;
+            text-align: center;
+            font-weight: bold;
+            color: #2e7d32;
+        }
+        
+        .status-error {
+            background-color: #ffebee;
+            border-color: #ffcdd2;
+            color: #c62828;
+        }
+
+        .explanation {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #fff3e0;
+            border-left: 5px solid #ff9800;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>⚙️ 平面四杆机构仿真</h1>
+    
+    <div class="controls">
+        <div class="control-group">
+            <label>机架长度 (L1) <span id="l1-val" class="value-display">400</span></label>
+            <input type="range" id="l1" min="100" max="600" value="400">
+        </div>
+        <div class="control-group">
+            <label>曲柄长度 (L2) <span id="l2-val" class="value-display">150</span></label>
+            <input type="range" id="l2" min="50" max="300" value="150">
+        </div>
+        <div class="control-group">
+            <label>连杆长度 (L3) <span id="l3-val" class="value-display">350</span></label>
+            <input type="range" id="l3" min="100" max="600" value="350">
+        </div>
+        <div class="control-group">
+            <label>摇杆长度 (L4) <span id="l4-val" class="value-display">300</span></label>
+            <input type="range" id="l4" min="100" max="600" value="300">
+        </div>
+    </div>
+    
+    <div id="status" class="status-panel">正在检查机构条件...</div>
+    
+    <div id="canvas-container">
+        <canvas id="mechanismCanvas" width="800" height="500"></canvas>
+    </div>
+
+    <div class="explanation">
+        <h3>💡 机械原理知识点：Grashof 定理</h3>
+        <p>如果 <strong>最短杆 + 最长杆 ≤ 其余两杆之和</strong>，则机构中至少有一根杆能做整周旋转（成为曲柄）。</p>
+        <p>1. 试着把 L2 缩短，看看它是否能转一整圈（曲柄摇杆机构）。</p>
+        <p>2. 试着把 L2 拉长，直到它卡住转不动（变成双摇杆机构）。</p>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('mechanismCanvas');
+    const ctx = canvas.getContext('2d');
+    const statusDiv = document.getElementById('status');
+    
+    // 参数
+    let L1 = 400, L2 = 150, L3 = 350, L4 = 300;
+    let angle = 0; // 曲柄角度
+    let animationId;
+    
+    // 缩放和平移，让机构显示在画布中心
+    const offsetX = 200;
+    const offsetY = 350;
+    const scale = 0.8;
+
+    // 绑定滑块
+    ['l1', 'l2', 'l3', 'l4'].forEach(id => {
+        document.getElementById(id).addEventListener('input', (e) => {
+            const val = parseInt(e.target.value);
+            document.getElementById(id + '-val').textContent = val;
+            window[id.toUpperCase()] = val;
+            checkGrashof();
+        });
+    });
+
+    function checkGrashof() {
+        const lens = [L1, L2, L3, L4];
+        const minLen = Math.min(...lens);
+        const maxLen = Math.max(...lens);
+        const sumOthers = lens.reduce((a, b) => a + b, 0) - minLen - maxLen;
+        
+        if (minLen + maxLen <= sumOthers) {
+            statusDiv.textContent = "✅ 满足 Grashof 条件：曲柄可整周旋转";
+            statusDiv.className = "status-panel";
+        } else {
+            statusDiv.textContent = "⚠️ 不满足 Grashof 条件：曲柄无法整周旋转（可能会卡死）";
+            statusDiv.className = "status-panel status-error";
+        }
+    }
+
+    function calculatePositions(theta) {
+        // A点 (0,0)
+        const Ax = 0;
+        const Ay = 0;
+        
+        // D点 (L1, 0)
+        const Dx = L1;
+        const Dy = 0;
+        
+        // B点 (L2 * cos(theta), L2 * sin(theta))
+        const Bx = L2 * Math.cos(theta);
+        const By = L2 * Math.sin(theta); // 注意 Canvas y轴向下，这里我们逻辑上按向上算，绘图时翻转
+        
+        // C点计算 (两圆交点)
+        const distBD2 = (Bx - Dx)**2 + (By - Dy)**2;
+        const distBD = Math.sqrt(distBD2);
+        
+        // 检查是否能构成三角形
+        if (distBD > L3 + L4 || distBD < Math.abs(L3 - L4)) {
+            return null; // 无法连接
+        }
+        
+        // 余弦定理求角 BDC
+        const cosAlpha = (distBD2 + L4**2 - L3**2) / (2 * distBD * L4);
+        const alpha = Math.acos(Math.max(-1, Math.min(1, cosAlpha))); // 限制在[-1,1]防止浮点误差
+        
+        const beta = Math.atan2(By - Dy, Bx - Dx);
+        
+        // C点
+        const theta4 = beta - alpha; // 取一种装配模式
+        const Cx = Dx + L4 * Math.cos(theta4);
+        const Cy = Dy + L4 * Math.sin(theta4);
+        
+        return { Ax, Ay, Bx, By, Cx, Cy, Dx, Dy };
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // 绘制背景网格
+        ctx.strokeStyle = '#eee';
+        ctx.beginPath();
+        for(let i=0; i<canvas.width; i+=50) { ctx.moveTo(i,0); ctx.lineTo(i,canvas.height); }
+        for(let i=0; i<canvas.height; i+=50) { ctx.moveTo(0,i); ctx.lineTo(canvas.width,i); }
+        ctx.stroke();
+
+        const rad = angle * Math.PI / 180;
+        const pos = calculatePositions(rad);
+        
+        ctx.save();
+        ctx.translate(offsetX, offsetY);
+        ctx.scale(scale, -scale); // 翻转Y轴，让y向上为正
+
+        if (pos) {
+            // 绘制连杆
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // 机架 AD (灰色)
+            ctx.beginPath();
+            ctx.moveTo(pos.Ax, pos.Ay);
+            ctx.lineTo(pos.Dx, pos.Dy);
+            ctx.strokeStyle = '#95a5a6';
+            ctx.stroke();
+
+            // 曲柄 AB (红色)
+            ctx.beginPath();
+            ctx.moveTo(pos.Ax, pos.Ay);
+            ctx.lineTo(pos.Bx, pos.By);
+            ctx.strokeStyle = '#e74c3c';
+            ctx.stroke();
+
+            // 连杆 BC (绿色)
+            ctx.beginPath();
+            ctx.moveTo(pos.Bx, pos.By);
+            ctx.lineTo(pos.Cx, pos.Cy);
+            ctx.strokeStyle = '#2ecc71';
+            ctx.stroke();
+
+            // 摇杆 CD (蓝色)
+            ctx.beginPath();
+            ctx.moveTo(pos.Cx, pos.Cy);
+            ctx.lineTo(pos.Dx, pos.Dy);
+            ctx.strokeStyle = '#3498db';
+            ctx.stroke();
+
+            // 绘制关节圆点
+            ctx.fillStyle = '#fff';
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            [pos.Ax, pos.Bx, pos.Cx, pos.Dx].forEach((x, i) => {
+                const y = [pos.Ay, pos.By, pos.Cy, pos.Dy][i];
+                ctx.beginPath();
+                ctx.arc(x, y, 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            });
+
+            // 标记名称
+            ctx.scale(1, -1); // 文字不需要翻转
+            ctx.fillStyle = '#333';
+            ctx.font = '20px Arial';
+            ctx.fillText('A', pos.Ax - 10, -pos.Ay + 30);
+            ctx.fillText('B', pos.Bx - 10, -pos.By - 20);
+            ctx.fillText('C', pos.Cx - 10, -pos.Cy - 20);
+            ctx.fillText('D', pos.Dx - 10, -pos.Dy + 30);
+            
+            angle = (angle + 1) % 360; // 继续旋转
+        } else {
+            // 卡死状态，往回转一下或者暂停
+            // 这里简单处理：反弹
+            angle -= 1; 
+        }
+        
+        ctx.restore();
+        animationId = requestAnimationFrame(draw);
+    }
+
+    // 启动动画
+    checkGrashof();
+    draw();
+
+</script>
+
+</body>
+</html>
