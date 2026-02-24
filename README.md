@@ -19,6 +19,21 @@
     - 连杆机构运动分析 (Linkage Kinematics)
     - 齿轮参数计算 (Gear Calculations)
 
+## 如何获取代码 (How to Download)
+
+### 方法 1：直接下载 (Download ZIP)
+如果你不熟悉 Git 命令行，可以直接下载压缩包：
+1.  点击页面右上角的绿色 **<> Code** 按钮。
+2.  选择 **Download ZIP**。
+3.  解压下载的文件即可。
+
+### 方法 2：使用 Git 克隆 (Git Clone)
+如果你熟悉 Git，推荐使用命令行克隆，方便后续更新：
+```bash
+git clone https://github.com/wanghongbj321-code/me-demos.git
+cd me-demos
+```
+
 ## 环境配置
 
 本项目主要使用 Python 进行科学计算与绘图。
